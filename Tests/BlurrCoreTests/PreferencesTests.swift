@@ -24,7 +24,7 @@ private func withDefaults(_ body: (UserDefaults) throws -> Void) rethrows {
         var p = Preferences()
         p.isOn = true
         p.style = .darken
-        p.angles.right = .init(start: 30, full: 75)
+        p.editAngles { $0.right = .init(start: 30, full: 75) }
         PreferencesStore(defaults: d).save(p)
         #expect(PreferencesStore(defaults: d).load() == p)
     }

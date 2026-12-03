@@ -1,12 +1,13 @@
 import BlurrCore
 import SwiftUI
 
-/// What the angle window shows. The app controller keeps it current while the window is open.
+/// What the angle side menu shows. The app controller keeps it current while it is open.
 @MainActor
 final class AnglesModel: ObservableObject {
     struct State: Equatable {
         var angles = AngleSettings.defaults
         var monitor = MonitorSide.none
+        var selection = Selection.normal
         /// Whole degrees, so the window only redraws when the dot would visibly move.
         var head: HeadPose?
         var capturing: Direction?
@@ -27,11 +28,12 @@ struct AnglesView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("How private?").font(.callout).foregroundStyle(.secondary)
                 Picker("How private?", selection: Binding(
-                    get: { AnglePreset.matching(model.state.angles, monitor: model.state.monitor) },
-                    set: { if let preset = $0 { controller.setPreset(preset) } })) {
-                    Text("Strict").tag(AnglePreset?.some(.strict))
-                    Text("Normal").tag(AnglePreset?.some(.normal))
-                    Text("Relaxed").tag(AnglePreset?.some(.relaxed))
+                    get: { model.state.selection },
+                    set: { controller.choose($0) })) {
+                    Text("Strict").tag(Selection.strict)
+                    Text("Normal").tag(Selection.normal)
+                    Text("Relaxed").tag(Selection.relaxed)
+                    Text("Custom").tag(Selection.custom)
                 }
                 .pickerStyle(.segmented).labelsHidden()
             }
@@ -52,9 +54,11 @@ struct AnglesView: View {
             row("Down", .down)
             Text(footnote).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(height: 30, alignment: .topLeading)
         }
-        .padding(20)
-        .frame(width: 460)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .frame(width: 440)
     }
 
     private var footnote: String {
@@ -139,33 +143,3 @@ private struct RangeBar: View {
     }
 }
 
-/// The window that holds the view. It exists only while open.
-@MainActor
-final class AnglesWindow: NSObject, NSWindowDelegate {
-    let model = AnglesModel()
-    private var window: NSWindow?
-    var onClose: (() -> Void)?
-
-    var isOpen: Bool { window != nil }
-
-    func show(controller: AppController) {
-        if window == nil {
-            let created = NSWindow(contentViewController: NSHostingController(
-                rootView: AnglesView(model: model, controller: controller)))
-            created.title = "Blurr Angles"
-            created.styleMask = [.titled, .closable]
-            created.isReleasedWhenClosed = false
-            created.level = .floating
-            created.delegate = self
-            created.center()
-            window = created
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        window = nil
-        onClose?()
-    }
-}

@@ -41,6 +41,7 @@ public struct Session {
 
     public var wantsMotion: Bool { isOn && connected && suspensions.isEmpty && !accessDenied }
     public var isReceiving: Bool { last != nil }
+    public var baseProgress: Double { tracker.progress }
 
     public var state: SessionState {
         if !isOn { return .off }
@@ -93,6 +94,13 @@ public struct Session {
         guard let last else { return }
         tracker.setBase(last.pose)
         headOffset = HeadPose(yaw: 0, pitch: 0)
+        targetStrength = 0
+    }
+
+    /// Clears the screen and waits for a new steady pose, as after turning on.
+    public mutating func findBaseAgain() {
+        tracker.reset()
+        headOffset = nil
         targetStrength = 0
     }
 

@@ -136,6 +136,16 @@ The app cannot see where the screen is. If you reconnect while looking elsewhere
 
 The menu bar icon is a sharp B with two blurred echoes to its right, dim when off, brighter while waiting, solid while tracking. The app icon is "Blurr" on dark green, sharp at the B and blurred toward the last r.
 
+### Revision (2026-12-03, after trying the angle window)
+
+This replaces the separate angle window described above.
+
+- **Adjust Angles** is now a side menu named **Angles** in the menu bar menu, holding the same controls. Nothing opens as a separate window.
+- Presets are Strict, Normal, Relaxed and **one** Custom. Any hand adjustment (handle, set by looking, guided setup) makes the current angles and monitor choice Custom. Choosing a preset leaves Custom intact, and choosing Custom restores it.
+- **Guided Setup** shows large prompts: face the screen, then left, right, up and down, returning to the screen between each. The result is saved as Custom. A step gives up after 20 seconds.
+- While the base is being found, the menu bar icon becomes a target ring that fills, with a small bubble under it saying to look at the screen and hold still.
+- **Shake Mouse to Unblur** (on by default): shaking the pointer side to side while the screen is hidden clears it and finds the base again. The mouse is watched only while the screen is hidden. Accepted consequence: anyone at the Mac can do this; Blurr is a privacy cover, not a lock.
+
 ## Battery
 
 - Motion updates run only when Blurr is on, AirPods are connected and the Mac is awake and unlocked.

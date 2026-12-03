@@ -8,6 +8,8 @@ public struct BaseTracker {
     private static let longestStep = 0.5
 
     public private(set) var base: HeadPose?
+    /// How far through the steady wait the head is, from 0 to 1.
+    public private(set) var progress = 0.0
     private var anchor: (pose: HeadPose, time: TimeInterval)?
     private var lastTime: TimeInterval?
 
@@ -15,6 +17,7 @@ public struct BaseTracker {
 
     public mutating func reset() {
         base = nil
+        progress = 0
         anchor = nil
         lastTime = nil
     }
@@ -33,6 +36,7 @@ public struct BaseTracker {
         guard var current = base else {
             if let anchor, isSteady(pose, near: anchor.pose) {
                 // Half a millisecond of slack for floating point sample times.
+                progress = min(1, (time - anchor.time) / Self.steadySeconds)
                 if time - anchor.time >= Self.steadySeconds - 0.0005 {
                     base = pose
                     self.anchor = nil
@@ -40,6 +44,7 @@ public struct BaseTracker {
                 }
             } else {
                 anchor = (pose, time)
+                progress = 0
             }
             return nil
         }

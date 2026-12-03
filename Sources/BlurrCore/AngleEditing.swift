@@ -3,6 +3,15 @@ import Foundation
 public enum Direction: CaseIterable {
     case left, right, up, down
 
+    public var name: String {
+        switch self {
+        case .left: "left"
+        case .right: "right"
+        case .up: "up"
+        case .down: "down"
+        }
+    }
+
     /// How far the head is turned toward this direction; negative means the other way.
     public func amount(of offset: HeadPose) -> Double {
         switch self {
