@@ -25,6 +25,8 @@ public struct Session {
     public var angles: AngleSettings
     public private(set) var isOn: Bool
     public private(set) var targetStrength = 0.0
+    /// Where the head is relative to the base, while tracking.
+    public private(set) var headOffset: HeadPose?
 
     private var connected = true
     private var suspensions: Set<Suspension> = []
@@ -78,6 +80,7 @@ public struct Session {
         guard wantsMotion, let pose = HeadPose(q, previousYaw: last?.pose.yaw ?? 0) else { return }
         last = (pose, time)
         let offset = tracker.update(pose, at: time, angles: angles)
+        headOffset = offset
         targetStrength = offset.map { strength(offset: $0, angles: angles) } ?? 0
     }
 
@@ -89,6 +92,7 @@ public struct Session {
     public mutating func setBaseNow() {
         guard let last else { return }
         tracker.setBase(last.pose)
+        headOffset = HeadPose(yaw: 0, pitch: 0)
         targetStrength = 0
     }
 
@@ -99,6 +103,7 @@ public struct Session {
     private mutating func clear() {
         last = nil
         tracker.reset()
+        headOffset = nil
         targetStrength = 0
     }
 }

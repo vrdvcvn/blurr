@@ -114,17 +114,27 @@ The app cannot see where the screen is. If you reconnect while looking elsewhere
 │──────────────────────────│
 │ Set as Base       ⌃⌥⌘ B  │
 │ Style                  > │  Blur / Darken
-│ Angles                 > │  Left > / Right > / Up > / Down > / Reset to Defaults
+│ Adjust Angles…           │
 │ Launch at Login          │
 │──────────────────────────│
 │ Quit                     │
 └──────────────────────────┘
 ```
 
-- It uses native menus with side menus. Each direction opens **Starts at** and **Full at** lists in 5° steps (start 0° to 60°, full 10° to 120°, full always at least 10° above start) **(my call)**.
-- The menu bar icon looks different for off, waiting and tracking **(my call)**.
+- Angles are edited in the angle window below, in 5° steps (start 0° to 60°, full 10° to 120°, full always at least 10° above start).
 - Shortcuts work from any app: ⌃⌥⌘B sets the base, ⌃⌥⌘O turns Blurr on or off **(my call on the keys)**. They are the way out if the menu is hidden under the overlay.
 - Launch at Login is off by default **(my call)**. Without it, an "on" setting resumes only when you open the app.
+
+### Angle window (added 2026-12-03, approved from a mockup)
+
+**Adjust Angles…** replaces the nested Angles menus with one small window:
+
+- Presets, as start/full for left, right, up, down: Strict 10/40, 10/40, 10/45, 15/45. Normal 15/60, 15/60, 15/60, 20/60 (the defaults). Relaxed 25/80, 25/80, 25/70, 30/70.
+- Second monitor: None, On the left, On the right. The chosen side's start and full are 20° higher.
+- A bar per direction with two draggable handles (blur starts, fully hidden) and a dot showing the head's current angle.
+- **Set by looking:** turn toward that direction (at least 15°) and hold for 1.5 seconds; that becomes the fully hidden angle, rounded to 5°. The screen does not hide while this is running. It gives up after 20 seconds.
+
+The menu bar icon is a sharp B with two blurred echoes to its right, dim when off, brighter while waiting, solid while tracking. The app icon is "Blurr" on dark green, sharp at the B and blurred toward the last r.
 
 ## Battery
 
