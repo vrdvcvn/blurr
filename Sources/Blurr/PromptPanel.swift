@@ -1,9 +1,22 @@
 import AppKit
+import BlurrCore
 import SwiftUI
 
-/// A small click-through bubble: under the menu bar icon, or large in the middle of the screen.
+/// A click-through bubble. During setup it sits at the edge the head is turning toward, so it stays readable.
 @MainActor
 final class PromptPanel {
+    enum Placement: Equatable {
+        /// Small, below the menu bar icon.
+        case underIcon(NSRect?)
+        /// Large, in the middle of the screen or against one of its edges.
+        case center
+        case edge(Direction)
+
+        var isLarge: Bool {
+            if case .underIcon = self { false } else { true }
+        }
+    }
+
     private final class Model: ObservableObject {
         @Published var text = ""
         @Published var progress = 0.0
@@ -16,31 +29,31 @@ final class PromptPanel {
         var body: some View {
             VStack(spacing: model.large ? 18 : 8) {
                 Text(model.text)
-                    .font(model.large ? .system(size: 26, weight: .semibold) : .system(size: 13, weight: .medium))
+                    .font(model.large ? .system(size: 22, weight: .semibold) : .system(size: 13, weight: .medium))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 ProgressView(value: model.progress).tint(AnglesView.green)
             }
             .padding(model.large ? 28 : 12)
-            .frame(width: model.large ? 520 : 250)
+            .frame(width: model.large ? 360 : 250)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
     private let model = Model()
     private var panel: NSPanel?
-    private var shown: (text: String, progress: Double, large: Bool)?
+    private var shown: (text: String, progress: Double, placement: Placement)?
     private var flashing = false
 
-    /// `anchor` is the menu bar icon in screen coordinates; nil shows the large centred prompt.
-    func show(_ text: String, progress: Double, under anchor: NSRect?) {
+    func show(_ text: String, progress: Double, at placement: Placement) {
         guard !flashing else { return }
-        present(text, progress: progress, under: anchor)
+        present(text, progress: progress, at: placement)
     }
 
     /// Shows a short confirmation that removes itself.
-    func flash(_ text: String) {
-        present(text, progress: 1, under: nil)
+    func flash(_ text: String, at placement: Placement) {
+        flashing = false
+        present(text, progress: 1, at: placement)
         flashing = true
         let timer = Timer(timeInterval: 1.5, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -58,27 +71,43 @@ final class PromptPanel {
         panel = nil
     }
 
-    private func present(_ text: String, progress: Double, under anchor: NSRect?) {
-        let large = anchor == nil
-        if let shown, shown == (text, progress, large) { return }
-        shown = (text, progress, large)
+    private func present(_ text: String, progress: Double, at placement: Placement) {
+        if let shown, shown == (text, progress, placement) { return }
+        shown = (text, progress, placement)
         model.text = text
         model.progress = progress
-        model.large = large
+        model.large = placement.isLarge
 
         let window = panel ?? makePanel()
         panel = window
         guard let content = window.contentView else { return }
         content.layoutSubtreeIfNeeded()
         let size = content.fittingSize
-        let screen = NSScreen.main?.visibleFrame ?? .zero
-        var origin = NSPoint(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2)
-        if let anchor {
-            let x = min(max(anchor.midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)
-            origin = NSPoint(x: x, y: anchor.minY - size.height - 6)
-        }
-        window.setFrame(NSRect(origin: origin, size: size), display: true)
+        window.setFrame(NSRect(origin: origin(for: placement, size: size), size: size), display: true)
         window.orderFrontRegardless()
+    }
+
+    private func origin(for placement: Placement, size: NSSize) -> NSPoint {
+        let screen = NSScreen.main?.visibleFrame ?? .zero
+        let margin = 24.0
+        var point = NSPoint(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2)
+        switch placement {
+        case .center:
+            break
+        case .underIcon(let icon):
+            let x = icon.map { $0.midX - size.width / 2 } ?? point.x
+            point = NSPoint(x: min(max(x, screen.minX + 8), screen.maxX - size.width - 8),
+                            y: (icon?.minY ?? screen.maxY) - size.height - 6)
+        case .edge(.left):
+            point.x = screen.minX + margin
+        case .edge(.right):
+            point.x = screen.maxX - size.width - margin
+        case .edge(.up):
+            point.y = screen.maxY - size.height - margin
+        case .edge(.down):
+            point.y = screen.minY + margin
+        }
+        return point
     }
 
     private func makePanel() -> NSPanel {

@@ -146,6 +146,16 @@ This replaces the separate angle window described above.
 - While the base is being found, the menu bar icon becomes a target ring that fills, with a small bubble under it saying to look at the screen and hold still.
 - **Shake Mouse to Unblur** (on by default): shaking the pointer side to side while the screen is hidden clears it and finds the base again. The mouse is watched only while the screen is hidden. Accepted consequence: anyone at the Mac can do this; Blurr is a privacy cover, not a lock.
 
+### Revision 2 (2026-12-03, user feedback)
+
+These replace the matching points above.
+
+- The menu shows no status line for Off or Tracking; the tick is enough. It appears only for Waiting for AirPods and Motion access needed.
+- **Guided setup** is a button inside the Angles side menu.
+- Starting **Set by looking** or guided setup closes the menu. Prompts appear large at the screen edge the head is turning toward, with a short sound when an angle is saved. Afterwards the screen stays clear until the head comes back.
+- A mouse shake clears the screen for 10 seconds and **keeps the base**.
+- After the Mac restarts, Blurr comes up switched off, including when opened by Launch at Login. Quitting and reopening without a restart still remembers on or off.
+
 ## Battery
 
 - Motion updates run only when Blurr is on, AirPods are connected and the Mac is awake and unlocked.

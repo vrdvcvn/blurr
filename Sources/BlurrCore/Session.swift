@@ -33,6 +33,8 @@ public struct Session {
     private var accessDenied = false
     private var tracker = BaseTracker()
     private var last: (pose: HeadPose, time: TimeInterval)?
+    private var pausedUntil: TimeInterval?
+    private var holdingClear = false
 
     public init(isOn: Bool, angles: AngleSettings) {
         self.isOn = isOn
@@ -82,7 +84,13 @@ public struct Session {
         last = (pose, time)
         let offset = tracker.update(pose, at: time, angles: angles)
         headOffset = offset
-        targetStrength = offset.map { strength(offset: $0, angles: angles) } ?? 0
+        var wanted = offset.map { strength(offset: $0, angles: angles) } ?? 0
+        if holdingClear {
+            if offset != nil && wanted == 0 { holdingClear = false }
+            wanted = 0
+        }
+        if let pausedUntil, time < pausedUntil { wanted = 0 }
+        targetStrength = wanted
     }
 
     /// Notices motion data that has stopped arriving.
@@ -93,6 +101,8 @@ public struct Session {
     public mutating func setBaseNow() {
         guard let last else { return }
         tracker.setBase(last.pose)
+        pausedUntil = nil
+        holdingClear = false
         headOffset = HeadPose(yaw: 0, pitch: 0)
         targetStrength = 0
     }
@@ -104,12 +114,26 @@ public struct Session {
         targetStrength = 0
     }
 
+    /// Shows the screen for a while without touching the base.
+    public mutating func pauseHiding(for seconds: TimeInterval, at time: TimeInterval) {
+        pausedUntil = time + seconds
+        targetStrength = 0
+    }
+
+    /// Keeps the screen clear until the head has been back in the clear zone.
+    public mutating func holdClearUntilFacing() {
+        holdingClear = true
+        targetStrength = 0
+    }
+
     private mutating func clearIfIdle() {
         if !wantsMotion { clear() }
     }
 
     private mutating func clear() {
         last = nil
+        pausedUntil = nil
+        holdingClear = false
         tracker.reset()
         headOffset = nil
         targetStrength = 0

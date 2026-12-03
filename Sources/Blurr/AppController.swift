@@ -13,6 +13,7 @@ final class AppController {
 
     private static let captureTimeout = 20.0
     private static let guidedConnectTimeout = 20.0
+    private static let shakePause = 10.0
 
     let anglesModel = AnglesModel()
 
@@ -48,6 +49,7 @@ final class AppController {
     init() {
         preferences = store.load()
         savedPreferences = preferences
+        preferences.adopt(bootSession: Self.bootSession)
         session = Session(isOn: preferences.isOn, angles: preferences.angles)
 
         motion.onSample = { [weak self] quaternion, time in
@@ -67,8 +69,16 @@ final class AppController {
                           onToggle: { [weak self] in self?.toggle() })
         menu = MenuController(controller: self)
         systemEvents = SystemEvents { [weak self] reason, active in self?.setSuspended(reason, active) }
-        shake = MouseShake { [weak self] in self?.unblurAndFindBaseAgain() }
+        shake = MouseShake { [weak self] in self?.pauseAfterShake() }
         refreshAccess()
+    }
+
+    private static var bootSession: String {
+        var size = 0
+        guard sysctlbyname("kern.bootsessionuuid", nil, &size, nil, 0) == 0, size > 0 else { return "" }
+        var buffer = [CChar](repeating: 0, count: size)
+        guard sysctlbyname("kern.bootsessionuuid", &buffer, &size, nil, 0) == 0 else { return "" }
+        return String(cString: buffer)
     }
 
     // MARK: actions
@@ -111,23 +121,26 @@ final class AppController {
     }
 
     func startCapture(_ direction: Direction) {
+        // The menu would be unreadable with the head turned, and redrawing it while moving glitched.
+        menu?.close()
+        guided = nil
         capture = (LookCapture(direction: direction), ProcessInfo.processInfo.systemUptime)
         apply()
     }
 
-    func cancelCapture() {
+    /// Opening the menu abandons a half-finished "set by looking".
+    func menuOpened() {
         capture = nil
-        apply()
+        refreshAccess()
     }
 
-    /// The angle side menu opened or closed.
     func setAnglesShowing(_ showing: Bool) {
         anglesShowing = showing
-        if !showing { capture = nil }
         apply()
     }
 
     func toggleGuidedSetup() {
+        menu?.close()
         if guided != nil {
             guided = nil
         } else {
@@ -152,10 +165,11 @@ final class AppController {
         apply()
     }
 
-    /// The way out when the settings leave the screen hidden: clear it and learn the base again.
-    private func unblurAndFindBaseAgain() {
-        session.findBaseAgain()
+    /// The way out when the screen is hidden and should not be: show it for a while, keeping the base.
+    private func pauseAfterShake() {
+        session.pauseHiding(for: Self.shakePause, at: ProcessInfo.processInfo.systemUptime)
         smoother.reset()
+        prompt.flash("Blur paused for \(Int(Self.shakePause)) seconds", at: .underIcon(menu?.iconFrame))
         apply()
     }
 
@@ -171,7 +185,7 @@ final class AppController {
         if let angle = current.look.update(offset, at: time) {
             capture = nil
             preferences.editAngles { $0[current.look.direction].captureFull(angle) }
-            session.angles = preferences.angles
+            finishSetup()
         } else {
             capture = current
         }
@@ -179,15 +193,29 @@ final class AppController {
 
     private func advanceGuided(at time: TimeInterval) {
         guard var current = guided else { return }
+        let before = current.setup.step
         current.setup.update(offset: session.headOffset, at: time)
+        if current.setup.step == .comeBack, case .turn = before { chime() }
         if current.setup.step == .finished {
             guided = nil
             preferences.editAngles { $0 = current.setup.applied(to: $0) }
-            session.angles = preferences.angles
-            prompt.flash("Saved as Custom")
+            finishSetup()
         } else {
             guided = current
         }
+    }
+
+    /// The head is usually still turned when an angle is saved, so stay clear until it comes back.
+    private func finishSetup() {
+        session.angles = preferences.angles
+        session.holdClearUntilFacing()
+        chime()
+        prompt.flash("Saved as Custom", at: .center)
+    }
+
+    /// Heard in the AirPods when the screen is out of sight.
+    private func chime() {
+        NSSound(named: "Tink")?.play()
     }
 
     private func dropStaleSetup() {
@@ -268,25 +296,27 @@ final class AppController {
     }
 
     private func updatePrompt() {
-        let progress = (session.baseProgress * 20).rounded() / 20
+        func steps(_ value: Double) -> Double { (value * 20).rounded() / 20 }
+        func turnText(_ direction: Direction) -> String {
+            "Turn \(direction.name) to where the screen should hide, and hold"
+        }
         if let guided {
-            let text: String
-            var value = 0.0
             switch (session.state, guided.setup.step) {
             case (.waitingForAirPods, _):
-                text = "Put your AirPods in"
+                prompt.show("Put your AirPods in", progress: 0, at: .center)
             case (_, .faceScreen):
-                text = "Look at your screen and hold still"
-                value = progress
+                prompt.show("Look at your screen and hold still", progress: steps(session.baseProgress), at: .center)
             case (_, .turn(let direction)):
-                text = "Turn your head \(direction.name) to where the screen should be hidden, and hold"
-                value = (guided.setup.progress * 20).rounded() / 20
+                prompt.show(turnText(direction), progress: steps(guided.setup.progress), at: .edge(direction))
             default:
-                text = "Good. Look back at your screen"
+                prompt.show("Good. Look back here", progress: 0, at: .center)
             }
-            prompt.show(text, progress: value, under: nil)
+        } else if let capture {
+            let direction = capture.look.direction
+            prompt.show(turnText(direction), progress: steps(capture.look.progress), at: .edge(direction))
         } else if session.state == .findingBase {
-            prompt.show("Look at your screen and hold still", progress: progress, under: menu?.iconFrame)
+            prompt.show("Look at your screen and hold still", progress: steps(session.baseProgress),
+                        at: .underIcon(menu?.iconFrame))
         } else {
             prompt.hide()
         }
@@ -299,8 +329,7 @@ final class AppController {
             monitor: preferences.monitor,
             selection: preferences.selection,
             head: session.headOffset.map { HeadPose(yaw: $0.yaw.rounded(), pitch: $0.pitch.rounded()) },
-            capturing: capture?.look.direction,
-            captureProgress: capture?.look.progress ?? 0)
+            guiding: guided != nil)
         let shown = anglesModel.state
         guard state != shown else { return }
         // The head dot alone redraws at most ten times a second.

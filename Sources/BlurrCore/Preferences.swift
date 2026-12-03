@@ -35,12 +35,20 @@ public struct Preferences: Codable, Equatable {
     public var isOn = false
     public var style = Style.blur
     public var shakeToUnblur = true
+    /// Identifies the startup of the Mac during which these were last used.
+    public private(set) var bootSession: String?
     public private(set) var angles = AngleSettings.defaults
     public private(set) var monitor = MonitorSide.none
     public private(set) var selection = Selection.normal
     public private(set) var custom: CustomAngles?
 
     public init() {}
+
+    /// After a restart Blurr comes up switched off.
+    public mutating func adopt(bootSession current: String) {
+        if let bootSession, bootSession != current { isOn = false }
+        bootSession = current
+    }
 
     public mutating func choose(_ preset: AnglePreset) {
         selection = Selection(preset)
@@ -83,6 +91,7 @@ public struct Preferences: Codable, Equatable {
         isOn = try values.decodeIfPresent(Bool.self, forKey: .isOn) ?? false
         style = try values.decodeIfPresent(Style.self, forKey: .style) ?? .blur
         shakeToUnblur = try values.decodeIfPresent(Bool.self, forKey: .shakeToUnblur) ?? true
+        bootSession = try values.decodeIfPresent(String.self, forKey: .bootSession)
         angles = try values.decodeIfPresent(AngleSettings.self, forKey: .angles) ?? .defaults
         monitor = try values.decodeIfPresent(MonitorSide.self, forKey: .monitor) ?? MonitorSide.none
         custom = try values.decodeIfPresent(CustomAngles.self, forKey: .custom)

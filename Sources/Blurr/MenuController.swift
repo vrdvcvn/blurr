@@ -27,6 +27,8 @@ final class MenuController: NSObject, NSMenuDelegate {
         refresh()
     }
 
+    func close() { menu.cancelTracking() }
+
     /// Where the icon is on screen, for placing the bubble beneath it.
     var iconFrame: NSRect? { item.button?.window?.frame }
 
@@ -46,6 +48,8 @@ final class MenuController: NSObject, NSMenuDelegate {
         onItem?.state = controller.isOn ? .on : .off
         statusLine?.title = state.statusLine
         statusLine?.isEnabled = state == .accessDenied
+        // The tick says on or off; the line appears only when something is in the way.
+        statusLine?.isHidden = state != .waitingForAirPods && state != .accessDenied
         setBaseItem?.isEnabled = state == .findingBase || state == .tracking
     }
 
@@ -108,7 +112,7 @@ final class MenuController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ updated: NSMenu) {
         guard updated === menu else { return }
-        controller.refreshAccess()
+        controller.menuOpened()
         build()
         refresh()
     }
@@ -128,9 +132,6 @@ final class MenuController: NSObject, NSMenuDelegate {
         addSubmenu(to: menu, "Style", styleMenu())
         buildAnglesMenu()
         addSubmenu(to: menu, "Angles", anglesMenu)
-        add(to: menu, controller.isGuiding ? "Cancel Guided Setup" : "Guided Setup") { [unowned self] in
-            controller.toggleGuidedSetup()
-        }
         let shake = add(to: menu, "Shake Mouse to Unblur") { [unowned self] in
             controller.setShakeToUnblur(!controller.currentPreferences.shakeToUnblur)
         }

@@ -10,8 +10,7 @@ final class AnglesModel: ObservableObject {
         var selection = Selection.normal
         /// Whole degrees, so the window only redraws when the dot would visibly move.
         var head: HeadPose?
-        var capturing: Direction?
-        var captureProgress = 0.0
+        var guiding = false
     }
 
     @Published var state = State()
@@ -52,6 +51,10 @@ struct AnglesView: View {
             row("Right", .right)
             row("Up", .up)
             row("Down", .down)
+            Button(model.state.guiding ? "Cancel guided setup" : "Guided setup") {
+                controller.toggleGuidedSetup()
+            }
+            .frame(maxWidth: .infinity)
             Text(footnote).font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(height: 30, alignment: .topLeading)
@@ -69,25 +72,16 @@ struct AnglesView: View {
 
     private func row(_ name: String, _ direction: Direction) -> some View {
         let range = model.state.angles[direction]
-        let capturing = model.state.capturing == direction
         return HStack(alignment: .top, spacing: 12) {
             Text(name).frame(width: 40, height: 18, alignment: .leading)
             VStack(spacing: 6) {
                 RangeBar(range: range, head: model.state.head.map { direction.amount(of: $0) }) { edit in
                     controller.editAngle(direction, edit)
                 }
-                if capturing && model.state.captureProgress > 0 {
-                    ProgressView(value: model.state.captureProgress).tint(Self.green)
-                } else {
-                    Text(capturing ? "Turn \(name.lowercased()) to where it should be hidden, then hold"
-                                   : "Clear to \(Int(range.start))°, hidden at \(Int(range.full))°")
-                        .font(.caption).foregroundStyle(.secondary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                }
+                Text("Clear to \(Int(range.start))°, hidden at \(Int(range.full))°")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            Button(capturing ? "Cancel" : "Set by looking") {
-                if capturing { controller.cancelCapture() } else { controller.startCapture(direction) }
-            }
+            Button("Set by looking") { controller.startCapture(direction) }
             .controlSize(.small)
             .frame(width: 104, height: 18)
             .disabled(model.state.head == nil)
