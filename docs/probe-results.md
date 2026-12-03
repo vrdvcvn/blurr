@@ -16,3 +16,9 @@
 | up | 0.13792 | 0.17331 | 0.16006 | 0.96194 | 15.9 | 18.7 |
 | front again | -0.36933 | 0.09422 | 0.10005 | 0.91908 | 19.7 | -41.3 |
 | left tilt | -0.26999 | -0.24015 | 0.20825 | 0.90888 | 18.0 | -36.2 |
+
+## Adjustable blur (2026-12-03, one screen): PASSED
+
+- Both symbols present and `apply` succeeded on every call.
+- Checked by the user: blur grew smoothly, nothing was readable at the end, clicks passed through.
+- Maximum radius: 64. Tint at full strength: black at 0.6 opacity.
