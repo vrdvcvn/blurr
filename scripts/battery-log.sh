@@ -14,7 +14,7 @@ row() {
     cpu=$(ps -o %cpu= -p "$pid" | tr -d ' ')
     used=$(ps -o time= -p "$pid" | tr -d ' ')
   fi
-  on=$(defaults export local.blurr - 2>/dev/null | plutil -extract preferences raw -o - - 2>/dev/null | base64 -D 2>/dev/null |
+  on=$(defaults export io.github.vrdvcvn.blurr - 2>/dev/null | plutil -extract preferences raw -o - - 2>/dev/null | base64 -D 2>/dev/null |
        grep -o '"isOn":[a-z]*' | cut -d: -f2)
   case $on in true) on=yes ;; *) on=no ;; esac
   # Only devices listed under "Connected:" and named AirPods; device names are not recorded.

@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key><string>local.blurr</string>
+    <key>CFBundleIdentifier</key><string>io.github.vrdvcvn.blurr</string>
     <key>CFBundleName</key><string>Blurr</string>
     <key>CFBundleExecutable</key><string>Blurr</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>

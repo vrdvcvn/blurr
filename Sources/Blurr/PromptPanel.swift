@@ -19,7 +19,7 @@ final class PromptPanel {
 
     private final class Model: ObservableObject {
         @Published var text = ""
-        @Published var progress = 0.0
+        @Published var progress: Double?
         @Published var large = false
     }
 
@@ -32,7 +32,9 @@ final class PromptPanel {
                     .font(model.large ? .system(size: 22, weight: .semibold) : .system(size: 13, weight: .medium))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                ProgressView(value: model.progress).tint(AnglesView.green)
+                if let progress = model.progress {
+                    ProgressView(value: progress).tint(AnglesView.green)
+                }
             }
             .padding(model.large ? 28 : 12)
             .frame(width: model.large ? 360 : 250)
@@ -42,8 +44,9 @@ final class PromptPanel {
 
     private let model = Model()
     private var panel: NSPanel?
-    private var shown: (text: String, progress: Double, placement: Placement)?
-    private var flashing = false
+    private var shown: (text: String, progress: Double?, placement: Placement)?
+    private var flashTimer: Timer?
+    private var flashing: Bool { flashTimer != nil }
 
     func show(_ text: String, progress: Double, at placement: Placement) {
         guard !flashing else { return }
@@ -51,17 +54,17 @@ final class PromptPanel {
     }
 
     /// Shows a short confirmation that removes itself.
-    func flash(_ text: String, at placement: Placement) {
-        flashing = false
-        present(text, progress: 1, at: placement)
-        flashing = true
-        let timer = Timer(timeInterval: 1.5, repeats: false) { [weak self] _ in
+    func flash(_ text: String, at placement: Placement, for seconds: Double = 1.5, progress: Double? = 1) {
+        flashTimer?.invalidate()
+        present(text, progress: progress, at: placement)
+        let timer = Timer(timeInterval: seconds, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.flashing = false
+                self?.flashTimer = nil
                 self?.hide()
             }
         }
         RunLoop.main.add(timer, forMode: .common)
+        flashTimer = timer
     }
 
     func hide() {
@@ -71,8 +74,8 @@ final class PromptPanel {
         panel = nil
     }
 
-    private func present(_ text: String, progress: Double, at placement: Placement) {
-        if let shown, shown == (text, progress, placement) { return }
+    private func present(_ text: String, progress: Double?, at placement: Placement) {
+        if let shown, shown.text == text, shown.progress == progress, shown.placement == placement { return }
         shown = (text, progress, placement)
         model.text = text
         model.progress = progress

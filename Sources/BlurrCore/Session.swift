@@ -35,6 +35,7 @@ public struct Session {
     private var last: (pose: HeadPose, time: TimeInterval)?
     private var pausedUntil: TimeInterval?
     private var holdingClear = false
+    private var onOnlyForSetup = false
 
     public init(isOn: Bool, angles: AngleSettings) {
         self.isOn = isOn
@@ -53,11 +54,29 @@ public struct Session {
     }
 
     public mutating func setOn(_ on: Bool) {
+        onOnlyForSetup = false
         guard on != isOn else { return }
         isOn = on
         // Assume connected: if the connect callback never comes, we must still ask for motion.
         if on { connected = true }
         clearIfIdle()
+    }
+
+    /// Guided setup needs Blurr on and a fresh base.
+    public mutating func startSetup() {
+        let turningOn = !isOn
+        setOn(true)
+        findBaseAgain()
+        onOnlyForSetup = turningOn
+    }
+
+    public mutating func completeSetup() {
+        onOnlyForSetup = false
+    }
+
+    /// An unfinished setup leaves Blurr as it found it.
+    public mutating func abandonSetup() {
+        if onOnlyForSetup { setOn(false) }
     }
 
     public mutating func setConnected(_ value: Bool) {

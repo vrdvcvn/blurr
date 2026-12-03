@@ -29,12 +29,16 @@ public enum Selection: String, Codable {
 public struct CustomAngles: Codable, Equatable {
     public var angles: AngleSettings
     public var monitor: MonitorSide
+    /// The angles without any room made for a second monitor, kept because adding it can hit the limits.
+    var withoutMonitor: AngleSettings?
 }
 
 public struct Preferences: Codable, Equatable {
     public var isOn = false
     public var style = Style.blur
     public var shakeToUnblur = true
+    /// Whether the first-launch hint has been shown.
+    public var welcomed = false
     /// Identifies the startup of the Mac during which these were last used.
     public private(set) var bootSession: String?
     public private(set) var angles = AngleSettings.defaults
@@ -66,9 +70,15 @@ public struct Preferences: Codable, Equatable {
     }
 
     public mutating func chooseMonitor(_ side: MonitorSide) {
-        angles = selection.preset?.angles(monitor: side) ?? angles.movingMonitor(from: monitor, to: side)
-        monitor = side
-        rememberCustom()
+        if let preset = selection.preset {
+            angles = preset.angles(monitor: side)
+            monitor = side
+        } else {
+            let plain = custom?.withoutMonitor ?? angles.movingMonitor(from: monitor, to: .none)
+            angles = plain.movingMonitor(from: .none, to: side)
+            monitor = side
+            custom = CustomAngles(angles: angles, monitor: side, withoutMonitor: plain)
+        }
     }
 
     /// Any hand adjustment makes the result the custom setting.
@@ -82,7 +92,8 @@ public struct Preferences: Codable, Equatable {
     }
 
     private mutating func rememberCustom() {
-        if selection == .custom { custom = CustomAngles(angles: angles, monitor: monitor) }
+        guard selection == .custom, custom?.angles != angles || custom?.monitor != monitor else { return }
+        custom = CustomAngles(angles: angles, monitor: monitor)
     }
 
     /// A setting added in a later version must not wipe the ones already saved.
@@ -91,6 +102,8 @@ public struct Preferences: Codable, Equatable {
         isOn = try values.decodeIfPresent(Bool.self, forKey: .isOn) ?? false
         style = try values.decodeIfPresent(Style.self, forKey: .style) ?? .blur
         shakeToUnblur = try values.decodeIfPresent(Bool.self, forKey: .shakeToUnblur) ?? true
+        // Settings saved without this belong to someone who already knows the app.
+        welcomed = try values.decodeIfPresent(Bool.self, forKey: .welcomed) ?? true
         bootSession = try values.decodeIfPresent(String.self, forKey: .bootSession)
         angles = try values.decodeIfPresent(AngleSettings.self, forKey: .angles) ?? .defaults
         monitor = try values.decodeIfPresent(MonitorSide.self, forKey: .monitor) ?? MonitorSide.none
@@ -114,6 +127,12 @@ public struct PreferencesStore {
         guard let data = defaults.data(forKey: Self.key),
               let saved = try? JSONDecoder().decode(Preferences.self, from: data) else { return Preferences() }
         return saved
+    }
+
+    /// Brings over settings saved under an earlier identifier, unless there are newer ones.
+    public func adopt(from old: UserDefaults) {
+        guard defaults.data(forKey: Self.key) == nil, let data = old.data(forKey: Self.key) else { return }
+        defaults.set(data, forKey: Self.key)
     }
 
     public func save(_ preferences: Preferences) {

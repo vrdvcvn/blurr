@@ -47,6 +47,8 @@ final class AppController {
     var isGuiding: Bool { guided != nil }
 
     init() {
+        // Versions before the first public one saved under a placeholder identifier.
+        if let old = UserDefaults(suiteName: "local.blurr") { store.adopt(from: old) }
         preferences = store.load()
         savedPreferences = preferences
         preferences.adopt(bootSession: Self.bootSession)
@@ -71,6 +73,19 @@ final class AppController {
         systemEvents = SystemEvents { [weak self] reason, active in self?.setSuspended(reason, active) }
         shake = MouseShake { [weak self] in self?.pauseAfterShake() }
         refreshAccess()
+        if !preferences.welcomed { welcome() }
+    }
+
+    /// A menu bar app shows nothing when first opened, so say where it went.
+    private func welcome() {
+        preferences.welcomed = true
+        apply()
+        // The menu bar icon has no position until the first pass of the run loop is over.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self else { return }
+            prompt.flash("Blurr lives up here. Put your AirPods in, then turn it on.",
+                         at: .underIcon(menu?.iconFrame), for: 6, progress: nil)
+        }
     }
 
     private static var bootSession: String {
@@ -142,10 +157,9 @@ final class AppController {
     func toggleGuidedSetup() {
         menu?.close()
         if guided != nil {
-            guided = nil
+            abandonGuided()
         } else {
-            session.setOn(true)
-            session.findBaseAgain()
+            session.startSetup()
             capture = nil
             guided = (GuidedSetup(), ProcessInfo.processInfo.systemUptime)
         }
@@ -154,7 +168,7 @@ final class AppController {
 
     func setSuspended(_ reason: Suspension, _ active: Bool) {
         session.setSuspended(reason, active)
-        if active { guided = nil }
+        if active { abandonGuided() }
         apply()
     }
 
@@ -198,6 +212,7 @@ final class AppController {
         if current.setup.step == .comeBack, case .turn = before { chime() }
         if current.setup.step == .finished {
             guided = nil
+            session.completeSetup()
             preferences.editAngles { $0 = current.setup.applied(to: $0) }
             finishSetup()
         } else {
@@ -226,13 +241,21 @@ final class AppController {
         if let current = guided,
            !session.isOn || session.state == .accessDenied || current.setup.isTimedOut(at: now)
             || (!session.isReceiving && now - current.started > Self.guidedConnectTimeout) {
-            guided = nil
+            abandonGuided()
         }
+    }
+
+    private func abandonGuided() {
+        guard guided != nil else { return }
+        guided = nil
+        session.abandonSetup()
     }
 
     // MARK: output
 
     private func apply() {
+        // First, because giving up on a setup can switch Blurr off again.
+        dropStaleSetup()
         preferences.isOn = session.isOn
         if preferences != savedPreferences {
             store.save(preferences)
@@ -242,7 +265,6 @@ final class AppController {
         motion.setConnectionUpdates(session.isOn && !accessDenied)
         motion.setMotionUpdates(session.wantsMotion)
         updateTimer()
-        dropStaleSetup()
         let hidden = render()
         shake?.setActive(preferences.shakeToUnblur && hidden > 0)
         updatePrompt()
