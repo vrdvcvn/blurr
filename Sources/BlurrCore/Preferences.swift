@@ -7,7 +7,6 @@ public enum Style: String, Codable {
 public struct Preferences: Codable, Equatable {
     public var isOn = false
     public var style = Style.blur
-    public var useBasicBlur = false
     public var angles = AngleSettings.defaults
 
     public init() {}

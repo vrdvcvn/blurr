@@ -15,7 +15,6 @@ private func withDefaults(_ body: (UserDefaults) throws -> Void) rethrows {
         #expect(p == Preferences())
         #expect(!p.isOn)
         #expect(p.style == .blur)
-        #expect(!p.useBasicBlur)
         #expect(p.angles == .defaults)
     }
 }
@@ -50,5 +49,19 @@ private func withDefaults(_ body: (UserDefaults) throws -> Void) rethrows {
         #expect(p.isOn)
         #expect(p.angles.left.start == 60)
         #expect(p.angles.left.full == 70)
+    }
+}
+
+@Test func settingsWithoutBasicBlurFlagLoad() {
+    withDefaults { d in
+        let range = #"{"start":15,"full":60}"#
+        let json = """
+        {"isOn":true,"style":"darken",
+         "angles":{"left":\(range),"right":\(range),"up":\(range),"down":\(range)}}
+        """
+        d.set(Data(json.utf8), forKey: "preferences")
+        let p = PreferencesStore(defaults: d).load()
+        #expect(p.isOn)
+        #expect(p.style == .darken)
     }
 }

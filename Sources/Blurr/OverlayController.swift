@@ -31,8 +31,8 @@ final class OverlayController {
         }
     }
 
-    func render(strength newStrength: Double, style: Style, useBasicBlur: Bool) {
-        let newMode: Mode = style == .darken ? .darken : (useBasicBlur || isUsingFallback ? .basicBlur : .blur)
+    func render(strength newStrength: Double, style: Style) {
+        let newMode: Mode = style == .darken ? .darken : (isUsingFallback ? .basicBlur : .blur)
         let value = min(1, max(0, newStrength))
 
         guard value > 0 else {

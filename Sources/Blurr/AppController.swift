@@ -7,7 +7,6 @@ final class AppController {
     private struct MenuSnapshot: Equatable {
         let state: SessionState
         let preferences: Preferences
-        let fallback: Bool
     }
 
     private let store = PreferencesStore(defaults: .standard)
@@ -27,7 +26,6 @@ final class AppController {
     var state: SessionState { session.state }
     var isOn: Bool { session.isOn }
     var currentPreferences: Preferences { preferences }
-    var isUsingFallback: Bool { overlay.isUsingFallback }
     var shortcutsWork: Bool { hotKeys?.allRegistered ?? false }
 
     init() {
@@ -67,11 +65,6 @@ final class AppController {
         apply()
     }
 
-    func setBasicBlur(_ basic: Bool) {
-        preferences.useBasicBlur = basic
-        apply()
-    }
-
     func setAngles(_ angles: AngleSettings) {
         preferences.angles = angles
         session.angles = angles
@@ -101,7 +94,7 @@ final class AppController {
         updateWhileReceiving()
         render()
 
-        let snapshot = MenuSnapshot(state: session.state, preferences: preferences, fallback: overlay.isUsingFallback)
+        let snapshot = MenuSnapshot(state: session.state, preferences: preferences)
         if snapshot != menuSnapshot {
             menuSnapshot = snapshot
             menu?.refresh()
@@ -139,6 +132,6 @@ final class AppController {
             smoother.reset()
         }
         lastStep = now
-        overlay.render(strength: value, style: preferences.style, useBasicBlur: preferences.useBasicBlur)
+        overlay.render(strength: value, style: preferences.style)
     }
 }

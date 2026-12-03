@@ -95,7 +95,7 @@ The app cannot see where the screen is. If you reconnect while looking elsewhere
 
 - **Blur** (default **(my call)**): blur radius grows with strength. At full strength, no text of any size should be readable, adding a dark tint if blur alone is not enough.
 - **Darken:** a black layer whose opacity equals strength. Fully black at full strength.
-- **Fallback:** if the function for B is missing or returns an error, Blur uses A automatically, with the frosted layer's opacity equal to strength. A **Use basic blur** checkbox covers the case where it runs but looks wrong **(my call)**.
+- **Fallback:** if the function for B is missing or returns an error, Blur uses A automatically, with the frosted layer's opacity equal to strength. There is no manual setting for it (removed 2026-12-03 at the user's request).
 
 ### Overlay
 
@@ -113,7 +113,7 @@ The app cannot see where the screen is. If you reconnect while looking elsewhere
 │ Tracking                 │
 │──────────────────────────│
 │ Set as Base       ⌃⌥⌘ B  │
-│ Style                  > │  Blur / Darken / Use basic blur
+│ Style                  > │  Blur / Darken
 │ Angles                 > │  Left > / Right > / Up > / Down > / Reset to Defaults
 │ Launch at Login          │
 │──────────────────────────│

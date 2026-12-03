@@ -70,12 +70,6 @@ final class MenuController: NSObject, NSMenuDelegate {
             add(to: sub, title) { [unowned self] in controller.setStyle(style) }
                 .state = preferences.style == style ? .on : .off
         }
-        sub.addItem(.separator())
-        let basic = add(to: sub, "Use basic blur") { [unowned self] in
-            controller.setBasicBlur(!controller.currentPreferences.useBasicBlur)
-        }
-        basic.state = preferences.useBasicBlur || controller.isUsingFallback ? .on : .off
-        basic.isEnabled = !controller.isUsingFallback
         return sub
     }
 
