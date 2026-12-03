@@ -22,6 +22,10 @@ final class AppController {
     private var menuSnapshot: MenuSnapshot?
     private var menu: MenuController?
     private var hotKeys: HotKeys?
+    private var systemEvents: SystemEvents?
+    private let anglesWindow = AnglesWindow()
+    private var capture: (look: LookCapture, started: TimeInterval)?
+    private static let captureTimeout = 20.0
 
     var state: SessionState { session.state }
     var isOn: Bool { session.isOn }
@@ -35,6 +39,7 @@ final class AppController {
 
         motion.onSample = { [weak self] quaternion, time in
             self?.session.sample(quaternion, at: time)
+            self?.advanceCapture(at: time)
             self?.apply()
         }
         motion.onConnection = { [weak self] connected in
@@ -46,6 +51,8 @@ final class AppController {
         hotKeys = HotKeys(onSetBase: { [weak self] in self?.setBase() },
                           onToggle: { [weak self] in self?.toggle() })
         menu = MenuController(controller: self)
+        systemEvents = SystemEvents { [weak self] reason, active in self?.setSuspended(reason, active) }
+        anglesWindow.onClose = { [weak self] in self?.cancelCapture() }
         refreshAccess()
     }
 
@@ -71,6 +78,48 @@ final class AppController {
         apply()
     }
 
+    func setPreset(_ preset: AnglePreset) {
+        capture = nil
+        setAngles(preset.angles(monitor: preferences.monitor))
+    }
+
+    func setMonitor(_ side: MonitorSide) {
+        let moved = preferences.angles.movingMonitor(from: preferences.monitor, to: side)
+        preferences.monitor = side
+        setAngles(moved)
+    }
+
+    func editAngle(_ direction: Direction, _ edit: (inout AngleRange) -> Void) {
+        var angles = preferences.angles
+        edit(&angles[direction])
+        if angles != preferences.angles { setAngles(angles) }
+    }
+
+    func showAngles() {
+        anglesWindow.show(controller: self)
+        apply()
+    }
+
+    func startCapture(_ direction: Direction) {
+        capture = (LookCapture(direction: direction), ProcessInfo.processInfo.systemUptime)
+        apply()
+    }
+
+    func cancelCapture() {
+        capture = nil
+        apply()
+    }
+
+    private func advanceCapture(at time: TimeInterval) {
+        guard var current = capture, let offset = session.headOffset else { return }
+        if let angle = current.look.update(offset, at: time) {
+            capture = nil
+            editAngle(current.look.direction) { $0.captureFull(angle) }
+        } else {
+            capture = current
+        }
+    }
+
     func setSuspended(_ reason: Suspension, _ active: Bool) {
         session.setSuspended(reason, active)
         apply()
@@ -92,7 +141,12 @@ final class AppController {
         motion.setConnectionUpdates(session.isOn && !motion.isDenied)
         motion.setMotionUpdates(session.wantsMotion)
         updateWhileReceiving()
+        if let current = capture, session.state != .tracking
+            || ProcessInfo.processInfo.systemUptime - current.started > Self.captureTimeout {
+            capture = nil
+        }
         render()
+        updateAnglesWindow()
 
         let snapshot = MenuSnapshot(state: session.state, preferences: preferences)
         if snapshot != menuSnapshot {
@@ -126,12 +180,24 @@ final class AppController {
     private func render() {
         let now = ProcessInfo.processInfo.systemUptime
         var value = 0.0
-        if session.state == .tracking {
+        // Hiding the screen would cover the instructions while angles are set by looking.
+        if session.state == .tracking && capture == nil {
             value = smoother.step(toward: session.targetStrength, dt: now - lastStep)
         } else {
             smoother.reset()
         }
         lastStep = now
         overlay.render(strength: value, style: preferences.style)
+    }
+
+    private func updateAnglesWindow() {
+        guard anglesWindow.isOpen else { return }
+        let state = AnglesModel.State(
+            angles: preferences.angles,
+            monitor: preferences.monitor,
+            head: session.headOffset.map { HeadPose(yaw: $0.yaw.rounded(), pitch: $0.pitch.rounded()) },
+            capturing: capture?.look.direction,
+            captureProgress: capture?.look.progress ?? 0)
+        if state != anglesWindow.model.state { anglesWindow.model.state = state }
     }
 }

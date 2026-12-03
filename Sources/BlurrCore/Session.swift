@@ -14,7 +14,7 @@ public enum SessionState: Equatable {
     }
 }
 
-public enum Suspension: Hashable {
+public enum Suspension: Hashable, Sendable {
     case systemSleep, displaySleep, screenLocked, userSwitched
 }
 

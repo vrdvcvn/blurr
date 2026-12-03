@@ -1,18 +1,18 @@
 import AppKit
 import BlurrCore
+import ServiceManagement
 
 /// The menu bar icon and its menus.
 @MainActor
 final class MenuController: NSObject, NSMenuDelegate {
     private unowned let controller: AppController
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
     private weak var statusLine: NSMenuItem?
     private weak var setBaseItem: NSMenuItem?
     private weak var onItem: NSMenuItem?
 
-    private static let sides: [(String, WritableKeyPath<AngleSettings, AngleRange>)] =
-        [("Left", \.left), ("Right", \.right), ("Up", \.up), ("Down", \.down)]
+    private let icon = Bundle.main.image(forResource: "MenuIcon")
 
     init(controller: AppController) {
         self.controller = controller
@@ -27,16 +27,41 @@ final class MenuController: NSObject, NSMenuDelegate {
     /// Updates the icon, and the live parts of the menu if it is open.
     func refresh() {
         let state = controller.state
-        let symbol = switch state {
-        case .off: "eye"
-        case .tracking: "eye.fill"
-        case .waitingForAirPods, .findingBase, .accessDenied: "eye.trianglebadge.exclamationmark"
+        // Dim when off, brighter while waiting, solid while tracking.
+        let opacity: CGFloat = switch state {
+        case .off: 0.35
+        case .waitingForAirPods, .findingBase, .accessDenied: 0.65
+        case .tracking: 1
         }
-        item.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Blurr: \(state.statusLine)")
+        item.button?.image = statusImage(opacity: opacity, description: "Blurr: \(state.statusLine)")
+        item.button?.toolTip = "Blurr: \(state.statusLine)"
         onItem?.state = controller.isOn ? .on : .off
         statusLine?.title = state.statusLine
         statusLine?.isEnabled = state == .accessDenied
         setBaseItem?.isEnabled = state == .findingBase || state == .tracking
+    }
+
+    private func statusImage(opacity: CGFloat, description: String) -> NSImage {
+        guard let icon else {
+            return NSImage(systemSymbolName: "eye", accessibilityDescription: description) ?? NSImage()
+        }
+        let image = NSImage(size: icon.size, flipped: false) { rect in
+            icon.draw(in: rect, from: .zero, operation: .sourceOver, fraction: opacity)
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = description
+        return image
+    }
+
+    private func toggleLaunchAtLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+        } catch {
+            NSLog("Blurr: launch at login failed: %@", error.localizedDescription)
+        }
+        if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -58,7 +83,9 @@ final class MenuController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         setBaseItem = add(to: menu, "Set as Base", key: "b") { [unowned self] in controller.setBase() }
         addSubmenu(to: menu, "Style", styleMenu())
-        addSubmenu(to: menu, "Angles", anglesMenu())
+        add(to: menu, "Adjust Angles…") { [unowned self] in controller.showAngles() }
+        add(to: menu, "Launch at Login") { [unowned self] in toggleLaunchAtLogin() }
+            .state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(.separator())
         add(to: menu, "Quit") { NSApp.terminate(nil) }
     }
@@ -71,42 +98,6 @@ final class MenuController: NSObject, NSMenuDelegate {
                 .state = preferences.style == style ? .on : .off
         }
         return sub
-    }
-
-    private func anglesMenu() -> NSMenu {
-        let sub = newMenu()
-        let angles = controller.currentPreferences.angles
-        for (name, path) in Self.sides {
-            let range = angles[keyPath: path]
-            let side = newMenu()
-            addSubmenu(to: side, "Starts at", valuesMenu(0...60, current: range.start, minimum: 0) { [unowned self] value in
-                change(path) { $0.setStart(value) }
-            })
-            addSubmenu(to: side, "Full at", valuesMenu(10...120, current: range.full, minimum: range.start + 10) { [unowned self] value in
-                change(path) { $0.setFull(value) }
-            })
-            addSubmenu(to: sub, "\(name)   \(Int(range.start))° – \(Int(range.full))°", side)
-        }
-        sub.addItem(.separator())
-        add(to: sub, "Reset to Defaults") { [unowned self] in controller.setAngles(.defaults) }
-        return sub
-    }
-
-    private func valuesMenu(_ values: ClosedRange<Int>, current: Double, minimum: Double,
-                            choose: @escaping (Double) -> Void) -> NSMenu {
-        let sub = newMenu()
-        for value in stride(from: values.lowerBound, through: values.upperBound, by: 5) {
-            let entry = add(to: sub, "\(value)°") { choose(Double(value)) }
-            entry.state = Double(value) == current ? .on : .off
-            entry.isEnabled = Double(value) >= minimum
-        }
-        return sub
-    }
-
-    private func change(_ path: WritableKeyPath<AngleSettings, AngleRange>, _ edit: (inout AngleRange) -> Void) {
-        var angles = controller.currentPreferences.angles
-        edit(&angles[keyPath: path])
-        controller.setAngles(angles)
     }
 
     private func newMenu() -> NSMenu {
