@@ -111,3 +111,53 @@ final class MotionProbe: NSObject, CMHeadphoneMotionManagerDelegate {
         self.window = window
     }
 }
+
+@MainActor
+final class BlurProbe {
+    private var windows: [NSWindow] = []
+    private var tints: [NSView] = []
+    private let started = ProcessInfo.processInfo.systemUptime
+    private var results: Set<Bool> = []
+    private let logPath: String
+
+    init(logPath: String) { self.logPath = logPath }
+
+    func start() {
+        for screen in NSScreen.screens {
+            let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.isOpaque = false
+            window.backgroundColor = NSColor.white.withAlphaComponent(0.001)
+            window.level = .screenSaver
+            window.ignoresMouseEvents = true
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+            let tint = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
+            tint.wantsLayer = true
+            tint.layer?.backgroundColor = NSColor.black.cgColor
+            tint.alphaValue = 0
+            window.contentView?.addSubview(tint)
+            window.setFrame(screen.frame, display: true)
+            window.orderFrontRegardless()
+            windows.append(window)
+            tints.append(tint)
+        }
+        Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+    }
+
+    private func tick() {
+        let t = ProcessInfo.processInfo.systemUptime - started
+        if t > 13 {
+            let line = "symbols=\(PrivateBlur.isAvailable) applyResults=\(results.sorted { !$0 && $1 }) screens=\(windows.count)\n"
+            try? line.write(toFile: logPath, atomically: true, encoding: .utf8)
+            NSApp.terminate(nil)
+            return
+        }
+        let progress = min(t / 8, 1)
+        for (window, tint) in zip(windows, tints) {
+            results.insert(PrivateBlur.apply(radius: Int(progress * 64), to: window))
+            tint.alphaValue = t > 8 ? 0.6 : 0
+        }
+    }
+}
