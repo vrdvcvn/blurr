@@ -2,6 +2,7 @@ import AppKit
 import BlurrCore
 
 /// One click-through window per screen that hides what is behind it.
+/// Windows are taken off screen when the view is clear, and reused rather than rebuilt.
 @MainActor
 final class OverlayController {
     private enum Mode { case darken, blur, basicBlur }
@@ -36,24 +37,28 @@ final class OverlayController {
         let value = min(1, max(0, newStrength))
 
         guard value > 0 else {
+            if strength > 0 { overlays.forEach { $0.window.orderOut(nil) } }
             strength = 0
-            close()
             return
         }
-        let sameLook = newMode == mode && !overlays.isEmpty
+        let sameLook = newMode == mode && strength > 0
         let tooSmall = abs(value - strength) < 0.01 && value != 1
         if sameLook && (value == strength || tooSmall) { return }
 
         if newMode != mode { close() }
         mode = newMode
         strength = value
-        if overlays.isEmpty { open() }
+        if overlays.isEmpty {
+            open()
+        } else {
+            overlays.forEach { $0.window.orderFrontRegardless() }
+        }
         draw()
     }
 
     private func rebuild() {
-        guard strength > 0 else { return }
         close()
+        guard strength > 0 else { return }
         open()
         draw()
     }

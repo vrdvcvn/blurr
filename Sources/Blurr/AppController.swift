@@ -16,6 +16,8 @@ final class AppController {
     private var savedPreferences: Preferences
     private var session: Session
     private var smoother = StrengthSmoother()
+    private var accessDenied = false
+    private var lastWindowUpdate = 0.0
     private var lastStep = ProcessInfo.processInfo.systemUptime
     private var staleTimer: Timer?
     private var activity: NSObjectProtocol?
@@ -127,7 +129,8 @@ final class AppController {
 
     /// Picks up motion permission changes made in System Settings.
     func refreshAccess() {
-        session.setAccessDenied(motion.isDenied)
+        accessDenied = motion.isDenied
+        session.setAccessDenied(accessDenied)
         apply()
     }
 
@@ -138,7 +141,7 @@ final class AppController {
             savedPreferences = preferences
         }
 
-        motion.setConnectionUpdates(session.isOn && !motion.isDenied)
+        motion.setConnectionUpdates(session.isOn && !accessDenied)
         motion.setMotionUpdates(session.wantsMotion)
         updateWhileReceiving()
         if let current = capture, session.state != .tracking
@@ -198,6 +201,13 @@ final class AppController {
             head: session.headOffset.map { HeadPose(yaw: $0.yaw.rounded(), pitch: $0.pitch.rounded()) },
             capturing: capture?.look.direction,
             captureProgress: capture?.look.progress ?? 0)
-        if state != anglesWindow.model.state { anglesWindow.model.state = state }
+        let shown = anglesWindow.model.state
+        guard state != shown else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        var onlyHeadMoved = state
+        onlyHeadMoved.head = shown.head
+        if onlyHeadMoved == shown && state.head != nil && now - lastWindowUpdate < 0.1 { return }
+        lastWindowUpdate = now
+        anglesWindow.model.state = state
     }
 }
