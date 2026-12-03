@@ -9,6 +9,15 @@ public struct AngleRange: Codable, Equatable {
         self.full = Self.clampFull(full, start: s)
     }
 
+    /// Saved values go through the same limits as new ones.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(start: try values.decode(Double.self, forKey: .start),
+                  full: try values.decode(Double.self, forKey: .full))
+    }
+
+    private enum CodingKeys: String, CodingKey { case start, full }
+
     public mutating func setStart(_ value: Double) {
         start = Self.clampStart(value)
         full = Self.clampFull(full, start: start)
