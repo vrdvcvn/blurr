@@ -130,7 +130,7 @@ private struct RangeBar: View {
             .contentShape(Circle().inset(by: -4))
             .offset(x: position - 8)
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("bar")).onChanged { drag in
-                let value = (Double(drag.location.x / width) * Self.limit / 5).rounded() * 5
+                let value = (Double(drag.location.x / width) * Self.limit).rounded()
                 edit { apply(value, &$0) }
             })
             .accessibilityLabel(solid ? "Fully hidden angle" : "Blur start angle")

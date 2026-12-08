@@ -1,6 +1,6 @@
 # Verification, 2026-12-03
 
-Version 0.1, macOS 26.6.2, Apple silicon, AirPods Pro.
+Version 0.1 (0.2 changes are small: see CHANGELOG), macOS 26.6.2, Apple silicon, AirPods Pro.
 
 ## Automated
 

@@ -74,13 +74,15 @@ final class OverlayController {
 
     private func draw() {
         let tintAlpha = max(0, (strength - Self.tintFrom) / (1 - Self.tintFrom)) * Self.maxTint
+        // Never zero: a radius of 0 on a window that has just appeared shows one flat grey frame (seen in a recording).
+        let radius = max(1, Int((strength * Self.maxRadius).rounded()))
         for overlay in overlays {
             switch mode {
             case .darken:
                 overlay.window.alphaValue = strength
             case .blur:
                 overlay.tint?.alphaValue = tintAlpha
-                if !PrivateBlur.apply(radius: Int((strength * Self.maxRadius).rounded()), to: overlay.window) {
+                if !PrivateBlur.apply(radius: radius, to: overlay.window) {
                     isUsingFallback = true
                 }
             case .basicBlur:
@@ -106,7 +108,7 @@ final class OverlayController {
         window.animationBehavior = .none
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         window.isOpaque = false
-        window.backgroundColor = mode == .darken ? .black : NSColor.white.withAlphaComponent(0.001)
+        window.backgroundColor = mode == .darken ? .black : NSColor.black.withAlphaComponent(0.001)
         window.alphaValue = 0
 
         let bounds = NSRect(origin: .zero, size: screen.frame.size)

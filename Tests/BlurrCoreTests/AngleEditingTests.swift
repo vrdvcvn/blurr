@@ -52,7 +52,7 @@ private func hold(_ c: inout LookCapture, _ offset: HeadPose, _ from: Double, _ 
     #expect(c.progress == 0)
     #expect(hold(&c, .init(yaw: -48, pitch: 0), 5.1, 6.4) == nil)
     #expect(c.progress > 0.5)
-    #expect(hold(&c, .init(yaw: -48, pitch: 0), 6.5, 7.0) == 50)
+    #expect(hold(&c, .init(yaw: -48, pitch: 0), 6.5, 7.0) == 48)
 }
 
 @Test func captureIgnoresTheOppositeDirectionAndMovement() {

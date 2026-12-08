@@ -17,7 +17,7 @@ Blurr is a small menu bar app that uses the motion sensors in your AirPods. It i
 
 ## Install
 
-1. Download `Blurr-0.1.dmg` from the [latest release](https://github.com/vrdvcvn/blurr/releases/latest).
+1. Download `Blurr-0.2.dmg` from the [latest release](https://github.com/vrdvcvn/blurr/releases/latest).
 2. Open it and drag **Blurr** onto **Applications**.
 3. Open Blurr. macOS will say it cannot check the app. Click **Done**.
 4. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to Blurr.
@@ -49,7 +49,7 @@ While your head is still and the screen is clear, the base slowly follows you, s
 
 **Style** is either **Blur** or **Darken**.
 
-**Angles** decides how far you can turn before hiding starts, and where the screen is fully hidden, separately for left, right, up and down.
+**Angles** decides how far you can turn before hiding starts, and where the screen is fully hidden, separately for left, right, up and down. The sliders move in 1° steps.
 
 <img src="docs/images/angles-menu.png" width="440" alt="The Angles menu: presets Strict, Normal, Relaxed and Custom, a second monitor choice, and a slider for each direction">
 

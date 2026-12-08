@@ -110,7 +110,7 @@ public struct LookCapture {
 
     public init(direction: Direction) { self.direction = direction }
 
-    /// Returns the captured angle, rounded to 5 degrees, once held long enough.
+    /// Returns the captured angle, rounded to a whole degree, once held long enough.
     public mutating func update(_ offset: HeadPose, at time: TimeInterval) -> Double? {
         let amount = direction.amount(of: offset)
         guard amount >= Self.minimumTurn else {
@@ -126,6 +126,6 @@ public struct LookCapture {
         progress = min(1, (time - anchor.time) / Self.holdSeconds)
         // Half a millisecond of slack for floating point sample times.
         guard time - anchor.time >= Self.holdSeconds - 0.0005 else { return nil }
-        return min(120, (amount / 5).rounded() * 5)
+        return min(120, amount.rounded())
     }
 }
